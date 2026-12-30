@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Plays Talking Calendar in a private test setup: its own runtime folder, home,
 # D-Bus session, hidden display (Xvfb :87), silent sound server and a
 # stand-in for Linda. Nothing reaches your screen, speakers or the screen
 # reader you are using.
 # It signs in someone new, rings a reminder, reads this week, walks the
-# calendar, adds and finds a reminder, merges a calendar file and a Google
+# calendar, adds events to a day and lists them, adds and finds a reminder, merges a calendar file and a Google
 # Calendar address, saves reminders for Google, and saves pictures in
 # tests/shots/.
 # Run: nix-shell -p 'python3.withPackages(p:[p.pygobject3])' dbus xvfb pulseaudio xdotool xclip imagemagick --run tests/linux_check.sh
@@ -61,21 +63,34 @@ import -window root "$SHOTS/3-week.png"
 k Escape; sleep 1
 k Down Down Return; sleep 1.5                        # Calendar
 k Right Right Down Next; sleep 1
+k a; sleep 1.5                                       # an event on this day
+xdotool type --delay 80 "Dentist visit"; sleep 0.5; k Return; sleep 1.5
+k Return; sleep 1; k Return; sleep 1; k Return; sleep 2      # 8 AM, on the hour, save
+k Right; sleep 1; k Left; sleep 1.5                # hear the day again
 import -window root "$SHOTS/4-calendar.png"
 k Return; sleep 1.5                                  # the day menu
+k Down Return; sleep 1.5                             # Add an event on this day
+xdotool type --delay 80 "Picnic"; sleep 0.5; k Return; sleep 1.5
+k Home Return; sleep 1                               # all day
+k Down Return; sleep 1; k End Return; sleep 1        # Rings: do not ring
+import -window root "$SHOTS/4b-event.png"
+k Up Return; sleep 1.5                               # save
 import -window root "$SHOTS/5-day.png"
+k Return; sleep 1.5; k Down Down Down Down Return; sleep 1; k Down Down Down Down Return; sleep 1.5   # how often: every year
+import -window root "$SHOTS/5b-change.png"
+k Escape; sleep 1
 k Escape; sleep 1; k Escape; sleep 1.5               # back to the main menu
-k Down Down Down Return; sleep 1                     # Add a reminder
+k Down Down Down Down Return; sleep 1                # Add a quick reminder
 k Down Return; sleep 1                               # Take my medicine
 k Down Return; sleep 1.5                             # In 10 minutes
-k Down Down Down Down Return; sleep 1.5              # Upcoming reminders
+k Down Down Down Down Down Return; sleep 1.5         # Upcoming events
 import -window root "$SHOTS/6-upcoming.png"
 k Escape; sleep 1
-k Down Down Down Down Down Return; sleep 1.5         # Find a reminder
+k Down Down Down Down Down Down Return; sleep 1.5    # Find an event
 xdotool type --delay 80 "medicine"; sleep 0.5; k Return; sleep 1.5
 import -window root "$SHOTS/7-find.png"
 k Escape; sleep 1
-k Down Down Down Down Down Down Return; sleep 1.5    # Google Calendar
+k Down Down Down Down Down Down Down Return; sleep 1.5   # Google Calendar
 import -window root "$SHOTS/8-google.png"
 k Down Down Return; sleep 1.5                        # Merge a calendar file
 k Return; sleep 2                                    # the file in Downloads
@@ -84,14 +99,15 @@ k Return; sleep 1.5                                  # Paste my Google Calendar 
 k Return; sleep 8                                    # use the address I copied
 import -window root "$SHOTS/9-google-merged.png"
 k Escape; sleep 1
-k Down Down Down Down Down Down Down Return; sleep 1.5   # Holidays this year
+k Down Down Down Down Down Down Down Down Return; sleep 1.5   # Holidays this year
 import -window root "$SHOTS/10-holidays.png"
 k Escape; sleep 1
 sleep 1; cleanup; trap - EXIT
 fail=0
-for want in "Welcome to Talking Calendar" "Signed in as Tester" "evening, Tester\|morning, Tester\|afternoon, Tester" "Reminder: Test bell" "This week, the next 7 days" "Calendar. Left and Right" "Saved. Take my medicine" "Upcoming reminders" "1 reminder with medicine" "Google Calendar. Not merged" "Merged the file. 1 new" "Saved 2 reminders to" "You copied a calendar address" "Merged with Google Calendar. [0-9]* new" "Holidays, soonest first"; do
+for want in "Welcome to Talking Calendar" "Signed in as Tester" "evening, Tester\|morning, Tester\|afternoon, Tester" "Reminder: Test bell" "This week, the next 7 days" "Calendar. Left and Right" "Saved. Take my medicine" "Upcoming events" "1 event with medicine" "New event on .*What is the event" "Saved. Dentist visit, .*at 8 AM" "[A-Z][a-z]*day [0-9]*[^:]*. 1 event: 8 AM, Dentist visit" "does not ring. .* 2 events: all day, Picnic" "2 events: all day, Picnic; 8 AM, Dentist visit" "All day: Picnic" "Rings: No, just show it" "Google Calendar. Not merged" "Merged the file. 1 new" "Saved 4 reminders to" "You copied a calendar address" "Merged with Google Calendar. [0-9]* new" "Holidays, soonest first"; do
   grep -q "SAY: .*$want" "$LOG" && echo "ok: $want" || { echo "MISSING: $want"; fail=1; }
 done
-P=$D/players/Tester; grep -q "Test bell" "$P/reminders.txt" && grep -q "Take my medicine" "$P/reminders.txt" && grep -q "Choir practice" "$P/reminders.txt" && grep -q "Christmas Day" "$P/reminders.txt" && grep -q "^Tester" "$D/players.txt" && grep -q "BEGIN:VEVENT" "$HOME/Desktop/talking-calendar-reminders.ics" && echo "ok: person, reminders and Google events saved" || { echo "MISSING: saved reminders"; fail=1; }
+P=$D/players/Tester; grep -q "Test bell" "$P/reminders.txt" && grep -q "Take my medicine" "$P/reminders.txt" && grep -q "Choir practice" "$P/reminders.txt" && grep -q "Christmas Day" "$P/reminders.txt" && grep -qP "\tallday\tyearly\t0\t9000000000000\t0\tPicnic" "$P/reminders.txt" && grep -q "^Tester" "$D/players.txt" && grep -q "BEGIN:VEVENT" "$HOME/Desktop/talking-calendar-reminders.ics" && echo "ok: person, reminders and Google events saved" || { echo "MISSING: saved reminders"; fail=1; }
+[ -n "${KEEP_LOG:-}" ] && cp "$LOG" "$KEEP_LOG"
 [ $fail = 0 ] && echo "Talking Calendar check passed. Pictures are in tests/shots." || { echo "Talking Calendar check failed. Heard:"; grep -v INTERRUPT "$LOG" | tail -40; echo "Program output:"; tail -20 "$T/app.log"; }
 exit $fail

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Talking Calendar Linux installer. Download it from the GitHub release page, then run:
 #   bash TalkingCalendar-Linux-Installer.sh
 # It downloads the newest Talking Calendar for Linux and installs it for you, with a menu entry.
@@ -122,7 +124,7 @@ fi
 is_nixos && die "on NixOS (Sona) $NAME needs a Nix build file, and this download has none. Use Daily Updater, or ask for a Nix build."
 
 # ---- 3. the app's own Linux installer ---------------------------------------------------------
-if [ -f "$S/scripts/build-linux.sh" ]; then
+if [ -z "${FROM_BUILD_LINUX:-}" ] && [ -f "$S/scripts/build-linux.sh" ]; then
   say "Running $NAME's own Linux installer."
   (cd "$S" && bash scripts/build-linux.sh)
   exit $?

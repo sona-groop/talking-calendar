@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 """A silent stand-in for speech-dispatcher, for tests only.
 
 It answers the speech-dispatcher protocol (SSIP) on a Unix socket so the

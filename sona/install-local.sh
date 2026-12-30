@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Install Talking Calendar for just you on Sona. Run: sona/install-local.sh
 # It appears in the menu under Office, and a small helper rings your
 # reminders once a minute while Talking Calendar is closed.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Opens Talking Calendar on one holiday (with a pretend clock) in a private
 # test setup, like linux_check.sh, and records what it plays. Nothing reaches
 # your screen, speakers or screen reader.

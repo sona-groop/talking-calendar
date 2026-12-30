@@ -12,7 +12,7 @@
 , libpulseaudio, alsa-lib, pipewire, speechd-minimal, udev, libdecor }:
 
 let
-  version = "1.2.0";
+  version = "1.3.0";
   libs = [ dbus.lib libarchive.lib libx11 libxext libxcursor libxi libxrandr
     libxfixes libxscrnsaver libxrender libxinerama libxkbcommon wayland libGL
     libpulseaudio alsa-lib pipewire speechd-minimal udev.out libdecor ];
@@ -21,7 +21,7 @@ in stdenv.mkDerivation {
   inherit version;
   src = if bundle != null then bundle else fetchurl {
     url = "https://github.com/sona-groop/talking-calendar/releases/download/v${version}/TalkingCalendar-Linux.tar.gz";
-    hash = "sha256-JRv1G7a5keeDFc0sWQmozVYSUhbHsZKEsmTXcXuMNvs=";
+    hash = "sha256-tfFJ0xEnlN2PjlZTWHUuBhwyYyvUORs9yCeiLjHLhho=";
   };
   sourceRoot = ".";
   nativeBuildInputs = [ makeWrapper ];

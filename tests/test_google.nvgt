@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Checks reading Google Calendar files and merging them into reminders.
 // Run: nvgt tests/test_google.nvgt
 #include "../src/dates.nvgt"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Checks the date math, holidays and reminders. Run: nvgt tests/test_dates.nvgt
 #include "../src/dates.nvgt"
 #include "../src/celebrations.nvgt"
@@ -86,6 +88,14 @@ void main() {
 	Reminder r3; r3.start_dn = day_number(2027, 3, 1); r3.minutes = -1; r3.early = 1440; r3.text = "Party";
 	b.items.insert_last(r3);
 	check(@b.due_now(abs_minutes(day_number(2027, 2, 28), 9 * 60), occ) is r3, "1 day early across the month");
+	// An event that only shows on the calendar
+	Reminder q; q.start_dn = today_dn(); q.minutes = now_minutes(); q.text = "Picnic"; q.last_rung = NEVER_RINGS;
+	ReminderBook quiet; quiet.items.insert_last(q);
+	Reminder q2;
+	check(@quiet.due_now(abs_now(), occ) == null && quiet.on_day(today_dn()).length() == 1, "shows on its day but does not ring");
+	check(q2.from_line(q.to_line()) && q2.quiet() && q.describe().find("does not ring") > 0, "stays quiet when saved and loaded");
+	quiet.ring_afresh(q);
+	check(!q.quiet() && @quiet.due_now(abs_now() + 1, occ) == null, "turned on, but not for a time already past");
 	println(checks + " checks, " + fails + " failed");
 	exit(fails == 0 ? 0 : 1);
 }

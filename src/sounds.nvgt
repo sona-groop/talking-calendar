@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Talking Calendar sounds, and a small helper for keys.
 
 sound@[] g_shots;

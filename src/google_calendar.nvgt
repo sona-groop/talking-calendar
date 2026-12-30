@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Talking Calendar and Google Calendar.
 //
 // Merge: your Google Calendar events come into Talking Calendar. They show
@@ -17,7 +19,7 @@
 // google.txt keeps the address and the choices.
 
 // last_rung far in the future: the event shows but never rings.
-const int64 GOOGLE_SILENT = 9000000000000;
+const int64 GOOGLE_SILENT = NEVER_RINGS;
 const int GOOGLE_DAYS_AHEAD = 120;   // repeating events are spelled out this far
 
 class GoogleSettings {
@@ -639,7 +641,7 @@ string export_reminders(const string&in path, const string&in who, int &out coun
 		}
 		if (r.repeat != REPEAT_ONCE) s += "RRULE:FREQ=" + freq[r.repeat] + "\r\n";
 		s += "SUMMARY:" + ics_escape(r.text) + "\r\n";
-		s += "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:" + ics_escape(r.text) + "\r\nTRIGGER:-PT" + r.early + "M\r\nEND:VALARM\r\n";
+		if (!r.quiet()) s += "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:" + ics_escape(r.text) + "\r\nTRIGGER:-PT" + r.early + "M\r\nEND:VALARM\r\n";
 		s += "END:VEVENT\r\n";
 		count++;
 	}

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 """Make the Talking Calendar sounds: 24-bit, 48,000 Hz, stereo, uncompressed WAV.
 
 Every sound is made here from scratch (no recordings), so they are all free

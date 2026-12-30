@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Talking Calendar: the people who use it. Each person signs in with a
 // name, and a PIN if they want one. Each has their own reminders, settings
 // and Google Calendar choices, kept in players/<name>/.

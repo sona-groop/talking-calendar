@@ -1,4 +1,4 @@
-Talking Calendar v1.2.0
+Talking Calendar v1.3.0
 A talking calendar and reminders, and nothing else to get in the way.
 It can merge your Google Calendar.
 For Windows, Linux and Sona, and Android.
@@ -7,15 +7,21 @@ Primary owners: Joshua Hildebrand and Carol Weeks
 
 WHAT IT DOES
 ------------
-- Today: the date, today's reminders, and what is on tomorrow.
+- Today: the date, today's events, and what is on tomorrow.
 - This week: the next 7 days, one day on each line.
-- Calendar: move around by day, week and month and hear what is on each
-  day. Days with reminders ring a small bell, holidays get a sparkle.
-- Reminders: choose the words or type your own, then the day, the time (or
+- Calendar: move around by day, week and month and hear the events of each
+  day. Days with events ring a small bell, holidays get a sparkle. Enter
+  opens a day, with its events in a list.
+- Events: press A on a day in the calendar, or choose Add an event in the
+  main menu. Type its name, choose the time (or all day), then Save this
+  event. Before saving you can also choose how often it comes, and whether
+  it rings and how early, or just shows on the calendar. To change or delete
+  an event, open its day and choose the event.
+- Quick reminders: choose the words or type your own, then the day, the time (or
   all day), how often (once, every day, week, month or year), and how early
   to warn you. When a reminder is due a chime plays and it is spoken. Choose
   Got it, or snooze for 10 minutes or an hour.
-- Find a reminder: type a word and hear every reminder with it.
+- Find an event: type a word and hear every event with it.
 - Holidays this year, with "Remind me every year".
 - Holidays come to life, with a sound and a picture:
   New Year's Day: fireworks exploding. The last ones make the numbers of the
@@ -75,7 +81,7 @@ Menus: arrows to move, Enter to choose, Escape to go back. S says the date
 and time.
 Calendar: Left and Right a day, Up and Down a week, Page Up and Page Down a
 month, Home for today, Enter opens the day, S or Space says the whole day,
-A adds a reminder on that day, F1 for help.
+A adds an event on that day, F1 for help.
 Typing fields: Control V pastes, Backspace deletes, Up reads it back, Enter
 is done, Escape cancels.
 Phones: swipe to move, double tap to choose, Back to go back, tap and hold
@@ -117,4 +123,5 @@ Android: tools/build-android.sh
 The calendar, reminder and Google Calendar code is shared with Holiday
 Season Fun, which adds holiday and season games.
 
+Copyright (C) 2026 Carol and Josh (jhdrummer3).
 License: GNU Affero General Public License 3 or later, see LICENSE.

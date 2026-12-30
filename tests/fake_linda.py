@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Stand-in for Linda's speak service (Linda: source/linuxPlatform/speakService.py).
 # Same D-Bus names, paths, interfaces and answers; writes down what it is asked to say.
 import sys

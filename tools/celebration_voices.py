@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 # Records what the holiday characters say, with Piper (a voice that runs on
 # this computer). Run with Piper's own Python:
 #   python celebration_voices.py en_US-libritts_r-medium.onnx OUTPUT_FOLDER

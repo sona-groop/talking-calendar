@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Talking Calendar reminders: what, when, how often, and how early to warn.
 // They are kept in reminders.txt, one per line, so the small Linux helper
 // (tools/holiday-fun-reminders) can ring them while the program is closed.
@@ -11,6 +13,10 @@ const int REPEAT_MONTHLY = 3;
 const int REPEAT_YEARLY = 4;
 string[] repeat_words = {"once", "daily", "weekly", "monthly", "yearly"};
 string[] repeat_names = {"Just once", "Every day", "Every week", "Every month", "Every year"};
+
+// An event that only shows on the calendar: this far-off "last rung" keeps it
+// quiet, also in older versions and in the Linux helper.
+const int64 NEVER_RINGS = 9000000000000;
 
 int[] early_choices = {0, 5, 10, 15, 30, 60, 120, 1440};
 
@@ -35,6 +41,8 @@ class Reminder {
 	string text;
 
 	bool all_day() { return minutes < 0; }
+	bool quiet() { return last_rung == NEVER_RINGS; }
+	string time_words() { return all_day() ? "all day" : time_text(minutes); }
 
 	int ring_minutes() { return all_day() ? g_allday_minutes : minutes; }
 
@@ -82,7 +90,8 @@ class Reminder {
 
 	string describe() {
 		string s = text + ", " + when_text();
-		if (early > 0) s += ", warns " + early_name(early);
+		if (quiet()) s += ", does not ring";
+		else if (early > 0) s += ", warns " + early_name(early);
 		return s;
 	}
 
@@ -161,6 +170,14 @@ class ReminderBook {
 		file_move(path() + ".new", path());
 	}
 
+	// After a change: ring again, but not for a time already past today.
+	void ring_afresh(Reminder@ r) {
+		r.last_rung = 0;
+		r.snooze_until = 0;
+		int occ = r.next_day(today_dn());
+		if (occ == today_dn() && abs_minutes(occ, r.ring_minutes()) <= abs_now()) r.last_rung = abs_minutes(occ, r.ring_minutes());
+	}
+
 	int next_id() {
 		int best = 0;
 		for (uint i = 0; i < items.length(); i++) if (items[i].id > best) best = items[i].id;
@@ -169,10 +186,7 @@ class ReminderBook {
 
 	void add(Reminder@ r) {
 		r.id = next_id();
-		// Do not ring for times that have already passed today.
-		int64 now = abs_now();
-		int occ = r.next_day(today_dn());
-		if (occ == today_dn() && abs_minutes(occ, r.ring_minutes()) <= now) r.last_rung = abs_minutes(occ, r.ring_minutes());
+		if (!r.quiet()) ring_afresh(r);
 		items.insert_last(r);
 		save();
 	}

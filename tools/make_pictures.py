@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 """Makes the holiday pictures in pictures/ from Google's Noto pictures.
 
   python3 tools/make_pictures.py NOTO_EMOJI_SVG_FOLDER WORK_FOLDER

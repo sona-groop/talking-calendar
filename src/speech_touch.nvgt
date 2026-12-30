@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Speech and phone touch for Talking Calendar (Android, and phone-style gestures
 // on a computer touch screen when chosen in Settings).
 // Adapted from Paw Haven and Arrow Shooter, where it was tested with TalkBack.

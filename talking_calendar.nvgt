@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Talking Calendar: a talking calendar and reminders, with nothing else to
 // get in the way. It can merge your Google Calendar. Everyone who uses it
 // signs in, and each person's reminders and settings are kept for them.
@@ -24,7 +26,7 @@
 #include "src/google_calendar.nvgt"
 #include "src/google_menu.nvgt"
 
-const string VERSION = "1.2.0";
+const string VERSION = "1.3.0";
 const string APP_NAME = "Talking Calendar";
 
 string g_folder;           // where this person's reminders and settings are kept
@@ -99,9 +101,19 @@ void hf_menu_callback(menu@ m, string data) {
 	}
 }
 
+// Words such as "Saved." that are spoken together with what comes next, so
+// neither cuts off the other and no key press is lost.
+string g_note = "";
+
+string take_note() {
+	string n = g_note;
+	g_note = "";
+	return n;
+}
+
 menu@ make_menu(string intro) {
 	menu m;
-	m.intro_text = intro;
+	m.intro_text = take_note() + intro;
 	m.click_sound = "menu_move";
 	m.select_sound = "menu_select";
 	m.edge_sound = "menu_edge";
@@ -286,6 +298,9 @@ int pick_repeat(int current) {
 	return parse_int(c);
 }
 
+const int NO_RING = -2;
+
+// Minutes early, NO_RING for an event that only shows on the calendar, or -1 if you went back.
 int pick_early(int current) {
 	menu@ m = make_menu("When should it ring?" + nav_hint());
 	int focus = 0;
@@ -293,6 +308,8 @@ int pick_early(int current) {
 		m.add_item(early_name(early_choices[i]), "" + early_choices[i]);
 		if (early_choices[i] == current) focus = i;
 	}
+	m.add_item("Do not ring, just show it on the calendar", "" + NO_RING);
+	if (current == NO_RING) focus = early_choices.length();
 	m.set_focused_item(focus, false);
 	m.focus_first_item = false;
 	string c = run_menu(m);
@@ -302,19 +319,91 @@ int pick_early(int current) {
 
 string[] quick_words = {"Take my medicine", "Doctor appointment", "Dentist appointment", "Birthday", "Call family", "Pay a bill", "Take out the trash", "Church", "Buy a gift", "Grocery shopping", "Haircut", "Feed the pet"};
 
-string pick_words(const string&in current) {
-	menu@ m = make_menu("What should I remind you about?" + nav_hint());
+string pick_words(const string&in current, const string&in question = "What should I remind you about?") {
+	menu@ m = make_menu(question + nav_hint());
 	m.add_item("Type my own words", "type");
 	for (uint i = 0; i < quick_words.length(); i++) m.add_item(quick_words[i], "q" + i);
 	string c = run_menu(m);
 	if (c == "") return "";
 	if (c == "type") {
-		return ask_text("Type what to remind you about.", current);
+		return ask_text("Type the words.", current);
 	}
 	return quick_words[parse_int(c.substr(1))];
 }
 
-// ---- Adding and changing reminders ----
+// ---- Adding and changing events and reminders ----
+
+void set_ring(Reminder@ r, int early) {
+	r.early = early < 0 ? 0 : early;
+	r.last_rung = early == NO_RING ? NEVER_RINGS : 0;
+}
+
+string ring_name(Reminder@ r) {
+	return r.quiet() ? "No, just show it on the calendar" : early_name(r.early);
+}
+
+// Adds an event: its name, then the time, then Save. The day is the one you
+// are on, or -1 to choose it first. The rest can be changed before saving.
+void add_event(int on_dn) {
+	int dn = on_dn;
+	if (dn < 0) {
+		dn = pick_date(today_dn(), "Which day is the event?");
+		if (dn < 0) return;
+	}
+	Reminder r;
+	r.start_dn = dn;
+	string ask = "New event on " + date_long(dn) + ". ";
+	r.text = system_is_mobile ? pick_words("", ask + "What is it?") : ask_text(ask + "What is the event?");
+	if (r.text.empty()) return;
+	int t = pick_time(-1, true);
+	if (t == -2) {
+		g_note = "Not saved. ";
+		return;
+	}
+	r.minutes = t;
+	string at = "save";
+	while (true) {
+		menu@ m = make_menu(r.text + ", " + r.when_text() + "." + nav_hint());
+		m.add_item("Save this event", "save");
+		m.add_item("Rings: " + ring_name(r), "ring");
+		m.add_item("How often: " + repeat_names[r.repeat], "repeat");
+		m.add_item("Day: " + date_long(r.start_dn), "day");
+		m.add_item("Time: " + r.time_words(), "time");
+		m.add_item("Name: " + r.text, "words");
+		m.add_item("Cancel, do not save", "cancel");
+		string[] order = {"save", "ring", "repeat", "day", "time", "words", "cancel"};
+		if (at != "save") {
+			m.set_focused_item(order.find(at), false);
+			m.focus_first_item = false;
+		}
+		string c = run_menu(m);
+		if (c == "" || c == "cancel") {
+			g_note = "Not saved. ";
+			return;
+		}
+		if (c == "save") break;
+		at = c;
+		if (c == "ring") {
+			int e = pick_early(r.quiet() ? NO_RING : r.early);
+			if (e != -1) set_ring(r, e);
+		} else if (c == "repeat") {
+			int rp = pick_repeat(r.repeat);
+			if (rp >= 0) r.repeat = rp;
+		} else if (c == "day") {
+			int nd = pick_date(r.start_dn, "Day:");
+			if (nd >= 0) r.start_dn = nd;
+		} else if (c == "time") {
+			int nt = pick_time(r.minutes, true);
+			if (nt != -2) r.minutes = nt;
+		} else if (c == "words") {
+			string w = ask_text("Type the name of the event.", r.text);
+			if (!w.empty()) r.text = w;
+		}
+	}
+	g_book.add(r);
+	sfx("saved");
+	g_note = "Saved. " + r.describe() + ". ";
+}
 
 void add_reminder(int on_dn, const string&in words = "", int repeat = -1) {
 	Reminder r;
@@ -341,9 +430,9 @@ void add_reminder(int on_dn, const string&in words = "", int repeat = -1) {
 		int rp = repeat >= 0 ? repeat : pick_repeat(REPEAT_ONCE);
 		if (rp < 0) return;
 		r.repeat = rp;
-		int e = pick_early(r.all_day() ? 0 : 0);
-		if (e < 0) return;
-		r.early = e;
+		int e = pick_early(0);
+		if (e == -1) return;
+		set_ring(r, e);
 	} else if (qc == "tomorrow") {
 		r.start_dn = today_dn() + 1;
 		r.minutes = 9 * 60;
@@ -367,8 +456,8 @@ void reminder_menu(Reminder@ r) {
 		m.add_item("Change the day", "day");
 		m.add_item("Change the time", "time");
 		m.add_item("How often: " + repeat_names[r.repeat], "repeat");
-		m.add_item("Rings: " + early_name(r.early), "early");
-		m.add_item("Delete this reminder", "delete");
+		m.add_item("Rings: " + ring_name(r), "early");
+		m.add_item("Delete this event", "delete");
 		m.add_item("Go back", "back");
 		string c = run_menu(m);
 		if (c == "" || c == "back") return;
@@ -386,8 +475,8 @@ void reminder_menu(Reminder@ r) {
 			int rp = pick_repeat(r.repeat);
 			if (rp >= 0) r.repeat = rp;
 		} else if (c == "early") {
-			int e = pick_early(r.early);
-			if (e >= 0) r.early = e;
+			int e = pick_early(r.quiet() ? NO_RING : r.early);
+			if (e != -1) set_ring(r, e);
 		} else if (c == "delete") {
 			menu@ y = make_menu("Delete " + r.text + "?");
 			y.add_item("No, keep it", "no");
@@ -405,11 +494,8 @@ void reminder_menu(Reminder@ r) {
 		if (c != "hear") {
 			// A Google event you change here becomes your own reminder.
 			if (from_google) google_keep_as_mine(r);
-			r.last_rung = 0;
-			r.snooze_until = 0;
-			// Do not ring for a time already past today.
-			int occ = r.next_day(today_dn());
-			if (occ == today_dn() && abs_minutes(occ, r.ring_minutes()) <= abs_now()) r.last_rung = abs_minutes(occ, r.ring_minutes());
+			// One that does not ring stays quiet when something else is changed.
+			if (!r.quiet()) g_book.ring_afresh(r);
 			g_book.save();
 			sfx("saved");
 		}
@@ -418,7 +504,7 @@ void reminder_menu(Reminder@ r) {
 
 void upcoming_menu() {
 	while (true) {
-		menu@ m = make_menu("Upcoming reminders, the next 60 days." + nav_hint());
+		menu@ m = make_menu("Upcoming events, the next 60 days." + nav_hint());
 		int today = today_dn();
 		Reminder@[] refs;
 		for (int dn = today; dn < today + 60 && refs.length() < 200; dn++) {
@@ -432,14 +518,14 @@ void upcoming_menu() {
 				refs.insert_last(r);
 			}
 		}
-		if (refs.length() == 0) m.add_item("No reminders in the next 60 days.", "none");
-		m.add_item("All my reminders, " + g_book.items.length(), "all");
-		m.add_item("Add a reminder", "add");
+		if (refs.length() == 0) m.add_item("No events in the next 60 days.", "none");
+		m.add_item("All my events, " + g_book.items.length(), "all");
+		m.add_item("Add an event", "add");
 		m.add_item("Go back", "back");
 		string c = run_menu(m);
 		if (c == "" || c == "back") return;
 		if (c == "none") continue;
-		if (c == "add") add_reminder(-1);
+		if (c == "add") add_event(-1);
 		else if (c == "all") all_reminders_menu();
 		else reminder_menu(refs[parse_int(c)]);
 	}
@@ -447,9 +533,9 @@ void upcoming_menu() {
 
 void all_reminders_menu() {
 	while (true) {
-		menu@ m = make_menu("All my reminders." + nav_hint());
+		menu@ m = make_menu("All my events." + nav_hint());
 		for (uint i = 0; i < g_book.items.length(); i++) m.add_item(g_book.items[i].describe(), "" + i);
-		if (g_book.items.length() == 0) m.add_item("You have no reminders yet.", "none");
+		if (g_book.items.length() == 0) m.add_item("You have no events yet.", "none");
 		m.add_item("Go back", "back");
 		string c = run_menu(m);
 		if (c == "" || c == "back") return;
@@ -460,12 +546,19 @@ void all_reminders_menu() {
 
 // ---- Days and the calendar ----
 
-string reminders_words(Reminder@[]@ rs) {
+string event_count(int n) { return n + (n == 1 ? " event" : " events"); }
+
+// The events of a day, all-day ones first, then by time.
+string events_words(Reminder@[]@ rs) {
 	string s = "";
-	for (uint i = 0; i < rs.length(); i++) {
-		s += (rs[i].all_day() ? "all day" : time_text(rs[i].minutes)) + ", " + rs[i].text + (i + 1 < rs.length() ? "; " : ".");
-	}
+	for (uint i = 0; i < rs.length(); i++) s += rs[i].time_words() + ", " + rs[i].text + (i + 1 < rs.length() ? "; " : ".");
 	return s;
+}
+
+// One line in the menu for each event of the day.
+void add_event_lines(menu@ m, Reminder@[]@ rs, const string&in none) {
+	for (uint i = 0; i < rs.length(); i++) m.add_item((rs[i].all_day() ? "All day" : time_text(rs[i].minutes)) + ": " + rs[i].text, "r" + i);
+	if (rs.length() == 0) m.add_item(none, "none");
 }
 
 string day_summary(int dn) {
@@ -473,8 +566,8 @@ string day_summary(int dn) {
 	Holiday@[] hs = holidays_on(dn);
 	for (uint i = 0; i < hs.length(); i++) s += " " + hs[i].name + ".";
 	Reminder@[] rs = g_book.on_day(dn);
-	if (rs.length() == 0) s += " No reminders.";
-	else s += (rs.length() == 1 ? " 1 reminder: " : " " + rs.length() + " reminders: ") + reminders_words(rs);
+	if (rs.length() == 0) s += " No events.";
+	else s += " " + event_count(rs.length()) + ": " + events_words(rs);
 	return s;
 }
 
@@ -483,9 +576,9 @@ string day_brief(int dn) {
 	string s = weekday_names[weekday_of(dn)] + " " + dn_day(dn);
 	Holiday@[] hs = holidays_on(dn);
 	for (uint i = 0; i < hs.length(); i++) s += ", " + hs[i].name;
-	int n = g_book.on_day(dn).length();
-	if (n > 0) s += ", " + n + (n == 1 ? " reminder" : " reminders");
 	if (dn == today_dn()) s += ", today";
+	Reminder@[] rs = g_book.on_day(dn);
+	if (rs.length() > 0) s += ". " + event_count(rs.length()) + ": " + events_words(rs);
 	return s;
 }
 
@@ -500,10 +593,10 @@ int day_menu(int dn) {
 		menu@ m = make_menu(day_summary(dn) + nav_hint());
 		g_screen.cal_dn = dn;
 		Reminder@[] rs = g_book.on_day(dn);
-		for (uint i = 0; i < rs.length(); i++) m.add_item((rs[i].all_day() ? "All day" : time_text(rs[i].minutes)) + ": " + rs[i].text, "r" + i);
+		add_event_lines(m, rs, "No events on this day");
 		Party@[] ps = parties_on(dn);
 		for (uint i = 0; i < ps.length(); i++) m.add_item(celebrate_words(ps[i]), "p" + i);
-		m.add_item("Add a reminder on this day", "add");
+		m.add_item("Add an event on this day", "add");
 		Holiday@[] hs = holidays_on(dn);
 		for (uint i = 0; i < hs.length(); i++) m.add_item("About " + hs[i].name, "a" + i);
 		m.add_item("Go to another date", "goto");
@@ -515,7 +608,8 @@ int day_menu(int dn) {
 		string c = run_menu(m);
 		g_screen.cal_dn = -1;
 		if (c == "" || c == "back") return dn;
-		if (c == "add") add_reminder(dn);
+		if (c == "none") continue;
+		if (c == "add") add_event(dn);
 		else if (c == "p0" || c == "p1") {
 			Party@ p = ps[parse_int(c.substr(1))];
 			celebrate(p, dn_year(dn), speech_ms(party_hello(p, dn_year(dn))), true);
@@ -539,8 +633,8 @@ int day_menu(int dn) {
 
 void calendar_view(int start) {
 	int dn = start;
-	string help = "Calendar. Left and Right arrows move a day, Up and Down a week, Page Up and Page Down a month. Home goes to today. Enter opens the day. S says the whole day. A adds a reminder on this day. Stop on a holiday, and it may come to life. Escape goes back.";
-	if (system_is_mobile) help = "Calendar. Swipe left or right to move a day, up or down to move a week. Double tap to open the day, with more choices. Press Back to go back.";
+	string help = "Calendar. Left and Right arrows move a day, Up and Down a week, Page Up and Page Down a month. Home goes to today. You hear the events of each day. Enter opens the day, with its events in a list. S says the whole day. A adds an event on this day. Stop on a holiday, and it may come to life. Escape goes back.";
+	if (system_is_mobile) help = "Calendar. Swipe left or right to move a day, up or down to move a week. You hear the events of each day. Double tap to open the day, with its events in a list, and to add an event. Press Back to go back.";
 	say(help + " " + day_summary(dn), true);
 	clear_keys();
 	timer stay;         // how long you have been on this day
@@ -576,8 +670,8 @@ void calendar_view(int start) {
 		} else if (key_pressed(KEY_A)) {
 			party_stop();
 			waiting.resize(0);
-			add_reminder(dn);
-			say(day_summary(dn), true);
+			add_event(dn);
+			say(take_note() + day_summary(dn), true);
 			clear_keys();
 			continue;
 		} else if (key_pressed(KEY_RETURN) || key_pressed(KEY_NUMPAD_ENTER)) {
@@ -634,8 +728,8 @@ string today_text() {
 	Holiday@[] hs = holidays_on(today);
 	for (uint i = 0; i < hs.length(); i++) s += " It is " + hs[i].name + ".";
 	Reminder@[] rs = g_book.on_day(today);
-	if (rs.length() == 0) s += " No reminders today.";
-	else s += (rs.length() == 1 ? " 1 reminder today: " : " " + rs.length() + " reminders today: ") + reminders_words(rs);
+	if (rs.length() == 0) s += " No events today.";
+	else s += " " + event_count(rs.length()) + " today: " + events_words(rs);
 	return s;
 }
 
@@ -645,16 +739,17 @@ void today_menu() {
 		menu@ m = make_menu(day_summary(today) + " " + next_holiday_text() + nav_hint());
 		g_screen.subheading = today_text();
 		Reminder@[] rs = g_book.on_day(today);
-		for (uint i = 0; i < rs.length(); i++) m.add_item((rs[i].all_day() ? "All day" : time_text(rs[i].minutes)) + ": " + rs[i].text, "r" + i);
+		add_event_lines(m, rs, "No events today");
 		Party@[] ps = parties_on(today);
 		for (uint i = 0; i < ps.length(); i++) m.add_item(celebrate_words(ps[i]), "p" + i);
-		m.add_item("Add a reminder for today", "add");
+		m.add_item("Add an event for today", "add");
 		m.add_item("Tomorrow: " + day_summary(today + 1), "tomorrow");
 		m.add_item("Go back", "back");
 		string c = run_menu(m);
 		g_screen.subheading = "";
 		if (c == "" || c == "back") return;
-		if (c == "add") add_reminder(today);
+		if (c == "none") continue;
+		if (c == "add") add_event(today);
 		else if (c == "p0" || c == "p1") {
 			Party@ p = ps[parse_int(c.substr(1))];
 			celebrate(p, dn_year(today), speech_ms(party_hello(p, dn_year(today))), true);
@@ -670,14 +765,14 @@ void week_menu() {
 		int today = today_dn();
 		int busy = 0;
 		for (int i = 0; i < 7; i++) busy += g_book.on_day(today + i).length();
-		menu@ m = make_menu("This week, the next 7 days. " + (busy == 1 ? "1 reminder." : busy + " reminders.") + nav_hint());
+		menu@ m = make_menu("This week, the next 7 days. " + event_count(busy) + "." + nav_hint());
 		for (int i = 0; i < 7; i++) {
 			int dn = today + i;
 			string label = (i == 0 ? "Today" : (i == 1 ? "Tomorrow" : weekday_names[weekday_of(dn)])) + ", " + date_short(dn) + ".";
 			Holiday@[] hs = holidays_on(dn);
 			for (uint k = 0; k < hs.length(); k++) label += " " + hs[k].name + ".";
 			Reminder@[] rs = g_book.on_day(dn);
-			label += rs.length() == 0 ? " Nothing." : " " + reminders_words(rs);
+			label += rs.length() == 0 ? " Nothing." : " " + events_words(rs);
 			m.add_item(label, "" + i);
 		}
 		m.add_item("Go back", "back");
@@ -689,7 +784,7 @@ void week_menu() {
 
 // Finds reminders by a word in them.
 void find_menu() {
-	string word = ask_text("Find a reminder. Type a word in it.");
+	string word = ask_text("Find an event. Type a word in it.");
 	if (word.empty()) return;
 	while (true) {
 		string want = word.lower();
@@ -697,7 +792,7 @@ void find_menu() {
 		for (uint i = 0; i < g_book.items.length(); i++) {
 			if (g_book.items[i].text.lower().find(want) >= 0) found.insert_last(g_book.items[i]);
 		}
-		menu@ m = make_menu((found.length() == 0 ? "No reminders with " + word + "." : (found.length() == 1 ? "1 reminder" : found.length() + " reminders") + " with " + word + ".") + nav_hint());
+		menu@ m = make_menu((found.length() == 0 ? "No events with " + word + "." : event_count(found.length()) + " with " + word + ".") + nav_hint());
 		for (uint i = 0; i < found.length(); i++) {
 			int next = found[i].next_day(today_dn());
 			m.add_item(found[i].describe() + (found[i].repeat != REPEAT_ONCE && next >= 0 ? ". Next: " + date_long(next) : ""), "" + i);
@@ -707,7 +802,7 @@ void find_menu() {
 		string c = run_menu(m);
 		if (c == "" || c == "back") return;
 		if (c == "again") {
-			word = ask_text("Find a reminder. Type a word in it.");
+			word = ask_text("Find an event. Type a word in it.");
 			if (word.empty()) return;
 			continue;
 		}
@@ -803,20 +898,22 @@ void help_menu() {
 		"Use the Up and Down arrows to read this help one line at a time. Escape goes back.",
 		"Sign in: each person chooses their name, with a PIN if they want one. Your reminders and settings are kept for you. Who is using it, in the main menu, lets you sign out or switch, and set your PIN.",
 		"Anywhere in the menus, press S to hear the date and time.",
-		"Today tells you the date and today's reminders, and what is on tomorrow.",
+		"Today tells you the date and today's events, and what is on tomorrow.",
 		"This week reads the next 7 days, one day on each line. Enter opens a day.",
-		"Calendar: Left and Right move a day, Up and Down a week, Page Up and Page Down a month, Home goes to today. S says the whole day. A adds a reminder on that day. Enter opens a day.",
-		"Days with reminders ring a small bell as you move onto them. Holidays get a sparkle.",
+		"Calendar: Left and Right move a day, Up and Down a week, Page Up and Page Down a month, Home goes to today. You hear the events of each day as you move. S says the whole day. A adds an event on that day. Enter opens a day, with its events in a list.",
+		"Days with events ring a small bell as you move onto them. Holidays get a sparkle.",
 		"Holidays come to life on eleven days: fireworks on New Year's Day, with the year in the sky and a voice that says it, fireworks on the Fourth of July, hearts and Cupid's bow on Valentine's Day, a leprechaun on St. Patrick's Day, a jokester on April Fools' Day, the Easter Bunny, a mom on Mother's Day, a dad on Father's Day, a ghost, a vampire, a witch and a monster on Halloween, turkeys on Thanksgiving, and Santa Claus on Christmas.",
 		"They come when you sign in on the holiday, and when you stop on that day in the calendar. Any arrow key, Enter or Escape goes on. To hear one any time, choose Holidays this year, then the holiday, then Celebrate. In Settings you can stop them from coming by themselves.",
-		"Add a reminder: choose the words, or type your own. Then pick the day, the time or all day, how often it repeats, and whether to warn you early.",
-		"Find a reminder: type a word, and hear every reminder with that word in it.",
+		"Add an event: go to its day in the calendar and press A, or choose Add an event in the main menu. Type its name and press Enter, choose the time or all day, then choose Save this event. Before you save you can also choose how often it comes, and whether it rings, how early, or just shows on the calendar.",
+		"To change or delete an event, open its day and choose the event.",
+		"Add a quick reminder: choose the words, then a time such as in 10 minutes, or pick a day and time.",
+		"Find an event: type a word, and hear every event with that word in it.",
 		"When a reminder is due, a chime plays and the reminder is spoken. Choose Got it, or snooze it for 10 minutes or an hour.",
 		"On Linux and Sona, reminders ring even when the program is closed, with a chime, a spoken message and a pop-up note. On Windows and Android, keep it open for reminders to ring.",
 		"Google Calendar, in the main menu: merge your Google Calendar events into Talking Calendar. In Google Calendar on the web, open Settings, choose your calendar, then Integrate calendar, and copy the Secret address in iCal format. Then choose Paste my Google Calendar address. Your events show on the calendar and ring like reminders. It merges again when you sign in and every 30 minutes. Events deleted in Google go away here too. You can turn off the ringing, or choose how early they warn you. You can also merge a downloaded calendar file, and save your own reminders to a file that Google Calendar can import.",
 		"In typing fields, Control V pastes, Backspace deletes, and Up reads back what you typed.",
 		"On a phone: swipe to move and double tap to choose. Press Back to go back. Tap and hold to hear the date and time.",
-		"Primary owners: Joshua Hildebrand and Carol Weeks. Made with NVGT, the NonVisual Gaming Toolkit."
+		"Copyright 2026 Carol and Josh (jhdrummer3). Free software, AGPL 3.0 or later. Primary owners: Joshua Hildebrand and Carol Weeks. Made with NVGT, the NonVisual Gaming Toolkit."
 	};
 	menu@ m = make_menu("How to use " + APP_NAME + ".");
 	m.wrap = false;
@@ -846,9 +943,10 @@ bool main_menu() {
 		m.add_item("Today: " + date_long(today_dn()), "today");
 		m.add_item("This week", "week");
 		m.add_item("Calendar", "calendar");
-		m.add_item("Add a reminder", "add");
-		m.add_item("Upcoming reminders", "upcoming");
-		m.add_item("Find a reminder", "find");
+		m.add_item("Add an event", "event");
+		m.add_item("Add a quick reminder", "add");
+		m.add_item("Upcoming events", "upcoming");
+		m.add_item("Find an event", "find");
 		m.add_item("Google Calendar: merge your events", "google");
 		m.add_item("Holidays this year", "holidays");
 		m.add_item("Who is using it: " + g_player.name + ". Sign out, PIN", "player");
@@ -868,6 +966,7 @@ bool main_menu() {
 		if (ch == "today") today_menu();
 		else if (ch == "week") week_menu();
 		else if (ch == "calendar") calendar_view(today_dn());
+		else if (ch == "event") add_event(-1);
 		else if (ch == "add") add_reminder(-1);
 		else if (ch == "upcoming") upcoming_menu();
 		else if (ch == "find") find_menu();

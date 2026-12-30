@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Talking Calendar. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 """Makes the holiday celebration sounds: 24-bit, 48,000 Hz, stereo WAV.
 
   python3 tools/make_celebrations.py VOICE_FOLDER RECORDING_FOLDER [name ...]
